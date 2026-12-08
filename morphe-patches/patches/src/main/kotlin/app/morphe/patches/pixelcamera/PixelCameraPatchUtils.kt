@@ -557,6 +557,18 @@ object PixelCameraPatchUtils {
             move-result-object v0
             invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->configureGalleryIntent(Landroid/content/Intent;)Landroid/content/Intent;
             move-result-object v0
+
+            // Set action to standard ACTION_VIEW so the system resolver is used
+            // instead of the hardcoded Google Photos intent
+            const-string v1, "android.intent.action.VIEW"
+            invoke-virtual {v0, v1}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
+
+            // Clear the package target so Android's resolver picks the default
+            // gallery app (e.g. GrapheneOS Gallery, Aves, Simple Gallery, etc.)
+            const/4 v1, 0x0
+            invoke-virtual {v0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+
+            move-result-object v0
             return-object v0
         """.trimIndent()
         val instructions = smali.toInstructions(newMethod)
