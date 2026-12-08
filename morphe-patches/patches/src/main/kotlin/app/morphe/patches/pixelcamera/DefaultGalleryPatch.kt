@@ -6,7 +6,7 @@ import android.content.Intent
 
 val DefaultGalleryPatch = bytecodePatch(
     name = "Default Gallery Viewer on Preview",
-    description = "When previewing a photo in the gallery, use the default mobile gallery/third-party viewer instead of hardcoding Google Photos. Falls back to Android's default intent resolver when Google Photos is not installed or no explicit gallery preference is set.",
+    description = "When previewing a photo in the gallery, use the default mobile gallery/third-party viewer instead of hardcoding Google Photos. Falls back to Android's default intent resolver when Google Photos is not installed.",
     default = true
 ) {
     extendWith("TomteInitHelper.dex")
@@ -16,12 +16,12 @@ val DefaultGalleryPatch = bytecodePatch(
     )
     execute {
         // Hook gallery review intent factory methods (hpq.cD in 11.0, hwb.w in 11.1)
-        // and modify the intent to use default gallery resolver instead of Google Photos
+        // and completely bypass the Google Photos hardcoding in TomteInitHelper.configureGalleryIntent()
         mutableClassDefByOrNull("Lhpq;")?.let { clazz ->
-            PixelCameraPatchUtils.hookGalleryReviewIntent(clazz)
+            PixelCameraPatchUtils.hookGalleryReviewIntentDirect(clazz)
         }
         mutableClassDefByOrNull("Lhwb;")?.let { clazz ->
-            PixelCameraPatchUtils.hookGalleryReviewIntent(clazz)
+            PixelCameraPatchUtils.hookGalleryReviewIntentDirect(clazz)
         }
     }
 }

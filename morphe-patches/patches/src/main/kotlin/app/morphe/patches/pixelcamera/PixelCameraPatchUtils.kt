@@ -533,6 +533,64 @@ object PixelCameraPatchUtils {
     /**
      * Intercepts photo review intent factory method (hpq.cD in 11.0, hwb.w in 11.1) to support
      * custom / default gallery applications on ROMs without Google Photos (e.g. GrapheneOS).
+     * This version directly intercepts and bypasses TomteInitHelper.configureGalleryIntent()
+     * to use the default Android gallery resolver.
+     */
+    fun hookGalleryReviewIntentDirect(clazz: MutableClass?) {
+        if (clazz == null) return
+        val method = clazz.methods.firstOrNull {
+            (it.name == "w" || it.name == "cD") &&
+            it.parameterTypes.size == 4 &&
+            it.parameterTypes[0] == "Z" &&
+            it.parameterTypes[1] == "Z" &&
+            it.parameterTypes[2] == "Z" &&
+            it.parameterTypes[3] == "[J" &&
+            it.returnType == "Landroid/content/Intent;"
+        } ?: return
+
+        if (clazz.methods.any { it.name == "original_${method.name}" }) return
+
+        val newMethod = MutableMethod(method)
+        val origName = "original_${method.name}"
+        method.name = origName
+
+        val smali = """
+            invoke-static {p0, p1, p2, p3}, ${clazz.type}->$origName(ZZZ[J)Landroid/content/Intent;
+            move-result-object v0
+
+            // Bypass TomteInitHelper.configureGalleryIntent() which hardcodes Google Photos.
+            // Instead, use the standard Android intent resolver to open the photo
+            // in the device's default gallery/third-party viewer (e.g. GrapheneOS Gallery,
+            // Aves, Simple Gallery, Immich, etc.).
+            // Set action to ACTION_VIEW and clear package target.
+            const-string v1, "android.intent.action.VIEW"
+            invoke-virtual {v0, v1}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
+
+            // Clear the package target so Android's resolver picks the default
+            // gallery app instead of the hardcoded Google Photos package
+            const/4 v1, 0x0
+            invoke-virtual {v0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+
+            move-result-object v0
+            return-object v0
+        """.trimIndent()
+        val instructions = smali.toInstructions(newMethod)
+        val impl = newMethod.implementation ?: return
+        clearTryBlocks(impl)
+        while (impl.instructions.isNotEmpty()) {
+            impl.removeInstruction(0)
+        }
+        for (ins in instructions) {
+            impl.addInstruction(ins)
+        }
+
+        clazz.methods.add(newMethod)
+    }
+
+    /**
+     * Original hookGalleryReviewIntent kept for reference/compatibility.
+     * Intercepts photo review intent factory method (hpq.cD in 11.0, hwb.w in 11.1) to support
+     * custom / default gallery applications on ROMs without Google Photos (e.g. GrapheneOS).
      */
     fun hookGalleryReviewIntent(clazz: MutableClass?) {
         if (clazz == null) return
